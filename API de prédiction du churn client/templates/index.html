@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Churn Predictor</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>ChurnPredict <span class="badge">AI</span></h1>
+            <p>Predict customer retention with high-accuracy machine learning.</p>
+        </header>
+
+        <main>
+            <form id="predictionForm">
+                <div class="form-section">
+                    <h3>Customer Profile</h3>
+                    <div class="grid">
+                        <div class="form-group">
+                            <label for="gender">Gender</label>
+                            <select id="gender" name="gender" required>
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="SeniorCitizen">Senior Citizen</label>
+                            <select id="SeniorCitizen" name="SeniorCitizen" required>
+                                <option value="0">No</option>
+                                <option value="1">Yes</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="Partner">Partner</label>
+                            <select id="Partner" name="Partner" required>
+                                <option value="Yes">Yes</option>
+                                <option value="No">No</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="Dependents">Dependents</label>
+                            <select id="Dependents" name="Dependents" required>
+                                <option value="Yes">Yes</option>
+                                <option value="No">No</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>Service Details</h3>
+                    <div class="grid">
+                        <div class="form-group">
+                            <label for="tenure">Tenure (Months)</label>
+                            <input type="number" id="tenure" name="tenure" value="1" min="0" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="Contract">Contract</label>
+                            <select id="Contract" name="Contract" required>
+                                <option value="Month-to-month">Month-to-month</option>
+                                <option value="One year">One year</option>
+                                <option value="Two year">Two year</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="InternetService">Internet Service</label>
+                            <select id="InternetService" name="InternetService" required>
+                                <option value="Fiber optic">Fiber optic</option>
+                                <option value="DSL">DSL</option>
+                                <option value="No">No</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="PaymentMethod">Payment Method</label>
+                            <select id="PaymentMethod" name="PaymentMethod" required>
+                                <option value="Electronic check">Electronic check</option>
+                                <option value="Mailed check">Mailed check</option>
+                                <option value="Bank transfer (automatic)">Bank transfer (automatic)</option>
+                                <option value="Credit card (automatic)">Credit card (automatic)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>Financials</h3>
+                    <div class="grid">
+                        <div class="form-group">
+                            <label for="MonthlyCharges">Monthly Charges ($)</label>
+                            <input type="number" id="MonthlyCharges" name="MonthlyCharges" step="0.01" value="50.00" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="TotalCharges">Total Charges ($)</label>
+                            <input type="number" id="TotalCharges" name="TotalCharges" step="0.01" value="50.00" required>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" id="submitBtn">Analyze Churn Probability</button>
+            </form>
+
+            <div id="resultCard" class="result-card hidden">
+                <div class="result-content">
+                    <h2 id="predictionTitle">Prediction Result</h2>
+                    <div class="score-container">
+                        <div class="score-label">Churn Probability</div>
+                        <div id="probabilityValue" class="score-value">0%</div>
+                        <div class="progress-bar">
+                            <div id="progressFill" class="progress-fill"></div>
+                        </div>
+                    </div>
+                    <p id="predictionMessage"></p>
+                    <button onclick="resetForm()">New Analysis</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const form = document.getElementById('predictionForm');
+        const resultCard = document.getElementById('resultCard');
+        const submitBtn = document.getElementById('submitBtn');
+
+        form.onsubmit = async (e) => {
+            e.preventDefault();
+            submitBtn.innerText = "Analyzing...";
+            submitBtn.disabled = true;
+
+            const formData = new FormData(form);
+            const data = Object.fromEntries(formData.entries());
+            
+            // Add other required fields with default values for simplicity
+            const otherFields = {
+                'PhoneService': 'Yes',
+                'MultipleLines': 'No',
+                'OnlineSecurity': 'No',
+                'OnlineBackup': 'No',
+                'DeviceProtection': 'No',
+                'TechSupport': 'No',
+                'StreamingTV': 'No',
+                'StreamingMovies': 'No',
+                'PaperlessBilling': 'Yes'
+            };
+            
+            const payload = { ...data, ...otherFields };
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                displayResult(result);
+            } catch (err) {
+                alert("Error connecting to the API.");
+            } finally {
+                submitBtn.innerText = "Analyze Churn Probability";
+                submitBtn.disabled = false;
+            }
+        };
+
+        function displayResult(res) {
+            const prob = res.probability * 100;
+            const isChurn = res.prediction === "Churn";
+            
+            document.getElementById('probabilityValue').innerText = prob.toFixed(1) + "%";
+            document.getElementById('progressFill').style.width = prob + "%";
+            document.getElementById('progressFill').className = 'progress-fill ' + (isChurn ? 'high' : 'low');
+            
+            document.getElementById('predictionTitle').innerText = isChurn ? "⚠️ High Churn Risk" : "✅ Low Churn Risk";
+            document.getElementById('predictionMessage').innerText = isChurn 
+                ? "This customer is likely to leave the service. Immediate retention action is recommended."
+                : "This customer is stable and likely to stay with the service.";
+            
+            form.classList.add('hidden');
+            resultCard.classList.remove('hidden');
+        }
+
+        function resetForm() {
+            form.classList.remove('hidden');
+            resultCard.classList.add('hidden');
+            form.reset();
+        }
+    </script>
+</body>
+</html>
